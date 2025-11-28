@@ -11,8 +11,9 @@
     "windows": [
       {
         "title": "Background Noise Player",
-        "width": 400,
-        "height": 800,
+        "width": 450,
+        "height": 900,
+        "resizable": true,
         "fullscreen": false
       }
     ],
@@ -34,26 +35,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "apk"],
+    "targets": "all",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ],
-    "android": {
-      "minSdkVersion": 24,
-      "permissions": [
-        "android.permission.INTERNET",
-        "android.permission.BLUETOOTH",
-        "android.permission.BLUETOOTH_CONNECT",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.WAKE_LOCK",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
-    }
+    ]
   }
 }
