@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:line_icons/line_icons.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../models.dart';
 import '../state.dart';
@@ -56,25 +55,29 @@ class AudioTile extends StatelessWidget {
     final downloadProgress = state.getDownloadProgress(track.id);
     final hasFull = state.isDownloaded(track.id);
     final hasSample = state.isSampleDownloaded(track.id);
+    final hasOneHour = state.isOneHourDownloaded(track.id);
+    final isLoading = state.isLoading(track.id);
     final theme = Theme.of(context);
 
-    // Wiggle effect in edit mode
-    Widget tileContent = Container(
-      decoration: BoxDecoration(
-        color: isPlaying ? theme.highlightColor : theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isPlaying ? theme.primaryColor : Colors.transparent,
-          width: 2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+    // Build the tile content
+    Widget tileContent = Opacity(
+      opacity: isLoading ? 0.5 : 1.0,
+      child: Container(
+        decoration: BoxDecoration(
+          color: isPlaying ? theme.highlightColor : theme.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isPlaying ? theme.primaryColor : Colors.transparent,
+            width: 2,
           ),
-        ],
-      ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
       child: Stack(
         children: [
           // Main Content
@@ -143,9 +146,52 @@ class AudioTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  track.isGenerated ? "GENERATED" : (hasFull ? "OFFLINE" : (hasSample ? "SAMPLE" : "STREAM")),
+                  track.isGenerated
+                      ? "GENERATED"
+                      : (hasFull ? "FULL" : (hasOneHour ? "1HR" : (hasSample ? "SAMPLE" : "STREAM"))),
                   style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
                 ),
+              ),
+            ),
+
+          // Download Status Markers
+          if (!track.isGenerated && (hasFull || hasOneHour || hasSample))
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasSample)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 2),
+                      decoration: const BoxDecoration(
+                        color: Colors.blue,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  if (hasOneHour)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 2),
+                      decoration: const BoxDecoration(
+                        color: Colors.orange,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  if (hasFull)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: Colors.green,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
               ),
             ),
 
@@ -195,36 +241,73 @@ class AudioTile extends StatelessWidget {
                 ),
               ),
             ),
-            
-          // Loading Spinner
-          if (state.isLoading(track.id) && !isDownloading)
-             const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+
+          // Loading Spinner (while loading audio to play)
+          if (isLoading && !isDownloading)
+             const Center(
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
         ],
+      ),
       ),
     );
 
 
+
+    // Add wiggle animation in edit mode (like iOS app rearrangement)
+    Widget animatedTile = state.editMode
+        ? Animate(
+            autoPlay: true,
+            onPlay: (controller) => controller.repeat(reverse: true),
+            effects: [
+              // Subtle rotation wiggle
+              RotateEffect(
+                begin: -0.01,
+                end: 0.01,
+                duration: 150.ms,
+                curve: Curves.easeInOut,
+              ),
+              // Very subtle scale pulse
+              ScaleEffect(
+                begin: const Offset(1.0, 1.0),
+                end: const Offset(0.98, 0.98),
+                duration: 300.ms,
+                curve: Curves.easeInOut,
+              ),
+            ],
+            child: tileContent,
+          )
+        : tileContent;
 
     return InkWell(
       onTap: () {
         if (state.editMode) {
           // Open Edit Dialog
           showDialog(
-            context: context, 
+            context: context,
             builder: (ctx) => _EditTrackDialog(track: track)
           );
           return;
         }
         state.togglePlayback(track.id);
       },
-      onLongPress: () {
-        if (!state.editMode) state.toggleEditMode();
+      // Don't handle long-press in edit mode - let ReorderableBuilder handle it for drag
+      onLongPress: state.editMode ? null : () {
+        // Show download dialog for non-generated tracks
+        if (!track.isGenerated && track.url.isNotEmpty) {
+          showDialog(
+            context: context,
+            builder: (ctx) => _DownloadDialog(track: track),
+          );
+        } else {
+          state.toggleEditMode();
+        }
       },
       onDoubleTap: () {
         if (!state.editMode) state.forceRestart(track.id);
       },
       borderRadius: BorderRadius.circular(16),
-      child: tileContent,
+      child: animatedTile,
     );
   }
   Widget _buildIcon(Track track, bool isPlaying, ThemeData theme) {
@@ -501,5 +584,126 @@ class _EditTrackDialogState extends State<_EditTrackDialog> {
          ),
        ),
      );
+  }
+}
+
+class _DownloadDialog extends StatelessWidget {
+  final Track track;
+  const _DownloadDialog({required this.track});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<AppState>();
+    final hasSample = state.isSampleDownloaded(track.id);
+    final hasOneHour = state.isOneHourDownloaded(track.id);
+    final hasFull = state.isDownloaded(track.id);
+
+    return AlertDialog(
+      title: Text("Download ${track.title}"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Select version to download:", style: TextStyle(fontSize: 14)),
+          const SizedBox(height: 12),
+          const Text(
+            "Note: Downloading a new version will delete any previously downloaded version.",
+            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          _downloadButton(
+            context,
+            state,
+            "Sample (~5MB)",
+            "Quick preview - first 5 minutes",
+            hasSample,
+            Colors.blue,
+            () {
+              state.downloadTrack(track.id, version: 'sample');
+              Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          _downloadButton(
+            context,
+            state,
+            "1 Hour (~60MB)",
+            "Medium length for shorter sessions",
+            hasOneHour,
+            Colors.orange,
+            () {
+              state.downloadTrack(track.id, version: '1hr');
+              Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          _downloadButton(
+            context,
+            state,
+            "Full Length",
+            "Complete audio file (${track.duration})",
+            hasFull,
+            Colors.green,
+            () {
+              state.downloadTrack(track.id, version: 'full');
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+      ],
+    );
+  }
+
+  Widget _downloadButton(
+    BuildContext context,
+    AppState state,
+    String title,
+    String description,
+    bool isDownloaded,
+    Color color,
+    VoidCallback onPressed,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isDownloaded ? color.withOpacity(0.3) : color,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (isDownloaded)
+                  const Icon(Icons.check_circle, size: 16),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

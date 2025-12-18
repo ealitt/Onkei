@@ -5,13 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:just_audio_background/just_audio_background.dart';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:background_downloader/background_downloader.dart';
 import 'dart:convert';
 import 'models.dart';
 import 'utils/noise_generator.dart';
@@ -23,8 +20,82 @@ const String kTileOrderKey = 'tile_order_key';
 const String kCustomTracksKey = 'custom_tracks_key';
 const String kTrackOverridesKey = 'track_overrides_key'; // For customized icons/colors
 const String kShowSourceBadgesKey = 'show_source_badges_key';
+const String kShowDebugLogsKey = 'show_debug_logs_key';
+const String kLastSessionKey = 'last_session_key';
+const String kFavoritesKey = 'favorites_key';
 
-class AppState extends ChangeNotifier {
+// Session State Model
+class SessionState {
+  final List<String> playingTrackIds;
+  final Map<String, double> volumes;
+  final DateTime savedAt;
+
+  SessionState({
+    required this.playingTrackIds,
+    required this.volumes,
+    required this.savedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'playingTrackIds': playingTrackIds,
+    'volumes': volumes,
+    'savedAt': savedAt.toIso8601String(),
+  };
+
+  factory SessionState.fromJson(Map<String, dynamic> json) => SessionState(
+    playingTrackIds: List<String>.from(json['playingTrackIds']),
+    volumes: Map<String, double>.from(json['volumes']),
+    savedAt: DateTime.parse(json['savedAt']),
+  );
+}
+
+// Favorite Preset Model
+class FavoritePreset {
+  final String id;
+  final String name;
+  final List<String> trackIds;
+  final Map<String, double> volumes;
+  final DateTime createdAt;
+  final DateTime? lastUsed;
+
+  FavoritePreset({
+    required this.id,
+    required this.name,
+    required this.trackIds,
+    required this.volumes,
+    required this.createdAt,
+    this.lastUsed,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'trackIds': trackIds,
+    'volumes': volumes,
+    'createdAt': createdAt.toIso8601String(),
+    'lastUsed': lastUsed?.toIso8601String(),
+  };
+
+  factory FavoritePreset.fromJson(Map<String, dynamic> json) => FavoritePreset(
+    id: json['id'],
+    name: json['name'],
+    trackIds: List<String>.from(json['trackIds']),
+    volumes: Map<String, double>.from(json['volumes']),
+    createdAt: DateTime.parse(json['createdAt']),
+    lastUsed: json['lastUsed'] != null ? DateTime.parse(json['lastUsed']) : null,
+  );
+
+  FavoritePreset copyWith({String? name, DateTime? lastUsed}) => FavoritePreset(
+    id: id,
+    name: name ?? this.name,
+    trackIds: trackIds,
+    volumes: volumes,
+    createdAt: createdAt,
+    lastUsed: lastUsed ?? this.lastUsed,
+  );
+}
+
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Theme
   String _currentTheme = 'earth';
   String get currentTheme => _currentTheme;
@@ -35,7 +106,7 @@ class AppState extends ChangeNotifier {
   List<Track> _customTracks = [];
   Map<String, Track> _trackOverrides = {}; // id -> mutated track copy
 
-  // Audio Players (only active ones)
+  // Multiple Audio Players for simultaneous playback
   final Map<String, AudioPlayer> _players = {};
   final Map<String, double> _volumes = {};
   
@@ -44,11 +115,16 @@ class AppState extends ChangeNotifier {
   final Map<String, double> _downloadProgress = {}; // 0.0 to 1.0
   final Set<String> _downloadedIds = {}; // Track IDs (full)
   final Set<String> _sampleIds = {}; // Track IDs (sample)
+  final Set<String> _oneHourIds = {}; // Track IDs (1hr version)
+  final Map<String, Task> _downloadTasks = {}; // Background download tasks
+
+  // Loading states for playing
+  final Set<String> _loadingTracks = {};
 
   // Edit Mode
   bool _editMode = false;
   bool get editMode => _editMode;
-  List<String> _tileOrder = [];
+  final List<String> _tileOrder = [];
   List<String> get tileOrder => _tileOrder;
   Set<String> _hiddenTiles = {};
   Set<String> get hiddenTiles => _hiddenTiles;
@@ -84,6 +160,7 @@ class AppState extends ChangeNotifier {
   
   void toggleDebugLogs() {
     _showDebugLogs = !_showDebugLogs;
+    SharedPreferences.getInstance().then((p) => p.setBool(kShowDebugLogsKey, _showDebugLogs));
     notifyListeners();
   }
   
@@ -96,9 +173,44 @@ class AppState extends ChangeNotifier {
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
+  // Session State
+  SessionState? _lastSession;
+  SessionState? get lastSession => _lastSession;
+
+  // Computed getters for session management
+  bool get hasPlayingTracks => _players.isNotEmpty;
+
+  bool get hasLastSession => _lastSession != null &&
+      _lastSession!.playingTrackIds.isNotEmpty;
+
+  // Track IDs that were playing when stop was pressed (for resume)
+  List<String> _stoppedTrackIds = [];
+  Map<String, double> _stoppedVolumes = {};
+
+  bool get hasStoppedTracks => _stoppedTrackIds.isNotEmpty;
+
+  // Favorites State
+  List<FavoritePreset> _favorites = [];
+  List<FavoritePreset> get favorites => List.unmodifiable(_favorites);
+
   // Init
   AppState() {
+    WidgetsBinding.instance.addObserver(this);
     _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _saveSessionState();
+    }
   }
 
   Future<void> _init() async {
@@ -114,11 +226,42 @@ class AppState extends ChangeNotifier {
         addLog('Audio session config failed (non-fatal): $e');
         // Continue anyway - audio will still work
       }
-      
+
+      // Initialize background downloader
+      try {
+        // Wait for downloader to be ready
+        await FileDownloader().ready;
+        addLog('Background downloader ready');
+
+        // Configure background downloader
+        await FileDownloader().configure(
+          globalConfig: [
+            (Config.requestTimeout, const Duration(seconds: 100)),
+          ],
+          androidConfig: [
+            (Config.runInForeground, Config.always),
+          ],
+        );
+
+        // Register callbacks for background progress
+        FileDownloader().registerCallbacks(
+          taskProgressCallback: _onDownloadProgress,
+          taskStatusCallback: _onDownloadStatus,
+        );
+
+        // Restore any existing download states
+        await _restoreDownloadStates();
+
+        addLog('Background downloader configured');
+      } catch (e) {
+        addLog('Background downloader setup failed (non-fatal): $e');
+      }
+
       // Load persisted state
       final prefs = await SharedPreferences.getInstance();
       _currentTheme = prefs.getString(kThemeKey) ?? 'earth';
       _showSourceBadges = prefs.getBool(kShowSourceBadgesKey) ?? false;
+      _showDebugLogs = prefs.getBool(kShowDebugLogsKey) ?? false;
       addLog('Loaded preferences');
       
       // Load Custom Tracks
@@ -156,6 +299,52 @@ class AppState extends ChangeNotifier {
         }
       }
 
+      // Load Volumes
+      final volumesJson = prefs.getString(kVolumesKey);
+      if (volumesJson != null) {
+        try {
+          final Map<String, dynamic> decoded = jsonDecode(volumesJson);
+          _volumes.addAll(decoded.map((k, v) => MapEntry(k, (v as num).toDouble())));
+          addLog('Loaded ${_volumes.length} volume settings');
+        } catch (e) {
+          addLog('Error loading volumes: $e');
+        }
+      }
+
+      // Load Last Session
+      final sessionJson = prefs.getString(kLastSessionKey);
+      if (sessionJson != null) {
+        try {
+          _lastSession = SessionState.fromJson(jsonDecode(sessionJson));
+          addLog('Loaded last session: ${_lastSession!.playingTrackIds.length} tracks');
+        } catch (e) {
+          addLog('Error loading last session: $e');
+        }
+      }
+
+      // Load Tile Order
+      final orderJson = prefs.getString(kTileOrderKey);
+      if (orderJson != null) {
+        try {
+          _tileOrder.addAll(List<String>.from(jsonDecode(orderJson)));
+          addLog('Loaded tile order: ${_tileOrder.length} tiles');
+        } catch (e) {
+          addLog('Error loading tile order: $e');
+        }
+      }
+
+      // Load Favorites
+      final favoritesJson = prefs.getString(kFavoritesKey);
+      if (favoritesJson != null) {
+        try {
+          final List<dynamic> decoded = jsonDecode(favoritesJson);
+          _favorites = decoded.map((j) => FavoritePreset.fromJson(j)).toList();
+          addLog('Loaded ${_favorites.length} favorites');
+        } catch (e) {
+          addLog('Error loading favorites: $e');
+        }
+      }
+
       _buildVisibleTracks();
       addLog('Built visible tracks: ${_visibleTracks.length}');
 
@@ -178,7 +367,7 @@ class AppState extends ChangeNotifier {
   void _buildVisibleTracks() {
     // Start with static tracks
     final staticTracks = AudioData.allTracks;
-    
+
     // Merge overrides
     final mergedStatic = staticTracks.map((t) {
       if (_trackOverrides.containsKey(t.id)) {
@@ -189,16 +378,44 @@ class AppState extends ChangeNotifier {
       }
       return t;
     }).toList();
-    
+
     // Combine with custom tracks (also check overrides for them?)
     final mergedCustom = _customTracks.map((t) {
        if (_trackOverrides.containsKey(t.id)) return _trackOverrides[t.id]!;
        return t;
     }).toList();
-    
-    _visibleTracks = [...mergedStatic, ...mergedCustom]
+
+    // Filter out hidden tiles
+    final unorderedTracks = [...mergedStatic, ...mergedCustom]
         .where((t) => !_hiddenTiles.contains(t.id))
         .toList();
+
+    // Apply ordering if exists
+    if (_tileOrder.isNotEmpty) {
+      final Map<String, Track> trackMap = {for (var t in unorderedTracks) t.id: t};
+      _visibleTracks = [];
+
+      // Add tracks in order
+      for (var id in _tileOrder) {
+        if (trackMap.containsKey(id)) {
+          _visibleTracks.add(trackMap[id]!);
+          trackMap.remove(id);
+        }
+      }
+
+      // Add any new tracks not in order (append at end)
+      _visibleTracks.addAll(trackMap.values);
+
+      // Update _tileOrder to include new tracks
+      if (trackMap.isNotEmpty) {
+        _tileOrder.addAll(trackMap.keys);
+      }
+    } else {
+      // Initialize order with current track order
+      _visibleTracks = unorderedTracks;
+      _tileOrder.addAll(_visibleTracks.map((t) => t.id));
+    }
+
     notifyListeners();
   }
 
@@ -293,7 +510,7 @@ class AppState extends ChangeNotifier {
 
   // --- Audio Control ---
   bool isPlaying(String trackId) => _players.containsKey(trackId) && _players[trackId]!.playing;
-  bool isLoading(String trackId) => _activeDownloads.contains(trackId); // simplified loading status
+  bool isLoading(String trackId) => _loadingTracks.contains(trackId);
   double getVolume(String trackId) => _volumes[trackId] ?? 0.7;
 
   Future<void> togglePlayback(String trackId) async {
@@ -314,30 +531,38 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> play(String trackId) async {
-    // Stop if exists (restart logic)
+    // If track already has a player, just resume it
     if (_players.containsKey(trackId)) {
-      _players[trackId]!.play();
+      await _players[trackId]!.play();
       notifyListeners();
       return;
     }
 
     final track = _visibleTracks.firstWhere((t) => t.id == trackId);
 
-    
+    // Set loading state
+    _loadingTracks.add(trackId);
+    notifyListeners();
+
+    // Create new player for this track
     final player = AudioPlayer();
     _players[trackId] = player;
-    
+
     try {
+      // Set volume and loop mode BEFORE loading audio source
+      await player.setVolume(getVolume(trackId));
+      await player.setLoopMode(LoopMode.one);
       AudioSource? audioSource;
       String? filePath = await _getLocalFilePath(trackId);
       String? samplePath = await _getLocalSamplePath(trackId);
+      String? oneHourPath = await _getLocalOneHourPath(trackId);
 
       if (track.isGenerated) {
         // Handle generated tracks (e.g., Pink Noise)
         // Will be set below with tag
       } else {
-        // Priority: Full > Sample > Stream
-        
+        // Priority: Full > 1hr > Sample > Stream
+
         if (track.localFilePath != null) {
            addLog('Playing CUSTOM local: ${track.localFilePath}');
            filePath = track.localFilePath; // Use this as the "downloaded" path essentially
@@ -346,70 +571,94 @@ class AppState extends ChangeNotifier {
         if (filePath != null && File(filePath).existsSync() && File(filePath).lengthSync() > 0) {
           addLog('Playing FULL local: $filePath');
           // Will be set below
+        } else if (oneHourPath != null && File(oneHourPath).existsSync() && File(oneHourPath).lengthSync() > 0) {
+          addLog('Playing 1HR local: $oneHourPath');
+          // Will be set below
         } else if (samplePath != null && File(samplePath).existsSync() && File(samplePath).lengthSync() > 0) {
           addLog('Playing SAMPLE local: $samplePath');
           // Will be set below
         } else {
           addLog('Streaming: ${track.url}');
-          audioSource = AudioSource.uri(
-            Uri.parse(track.url), 
-            tag: MediaItem(
-              id: trackId,
-              title: track.title,
-              artist: "Background Noise",
-              artUri: null, // Could add app icon or specific art if available
-            ),
-          );
+          audioSource = AudioSource.uri(Uri.parse(track.url));
         }
       }
 
-      await player.setVolume(getVolume(trackId));
-      await player.setLoopMode(LoopMode.one); // Loop forever
-      
+      // Set audio source
       if (audioSource != null) {
-         await player.setAudioSource(audioSource);
+         await player.setAudioSource(audioSource, preload: true);
       } else {
         // Fallback for file paths if not setting source directly
-        // But with just_audio_background, we should wrap files too
         String? activePath;
-        if (filePath != null && File(filePath).existsSync() && File(filePath).lengthSync() > 0) activePath = filePath;
-        else if (samplePath != null && File(samplePath).existsSync() && File(samplePath).lengthSync() > 0) activePath = samplePath;
-        
+        if (filePath != null && File(filePath).existsSync() && File(filePath).lengthSync() > 0) {
+          activePath = filePath;
+        } else if (oneHourPath != null && File(oneHourPath).existsSync() && File(oneHourPath).lengthSync() > 0) {
+          activePath = oneHourPath;
+        } else if (samplePath != null && File(samplePath).existsSync() && File(samplePath).lengthSync() > 0) {
+          activePath = samplePath;
+        }
+
         if (activePath != null) {
-           await player.setAudioSource(AudioSource.uri(
-             Uri.file(activePath),
-             tag: MediaItem(
-              id: trackId,
-               title: track.title,
-               artist: "Background Noise",
-               artUri: null,
-             )
-           ));
+           await player.setAudioSource(AudioSource.uri(Uri.file(activePath)), preload: true);
         } else if (track.isGenerated) {
-           // Handled generated tracks using NoiseGenerator using specific logic if ID matches specific types
+           // Handle generated tracks using NoiseGenerator
            String type = 'white';
-           if (track.id.contains('pink')) type = 'pink';
-           else if (track.id.contains('brown')) type = 'brown';
-           
+           if (track.id.contains('pink')) {
+             type = 'pink';
+           } else if (track.id.contains('brown')) {
+             type = 'brown';
+           }
+
            addLog('Generating $type noise...');
-           
+
            final path = await NoiseGenerator.generate(track.id, type);
-           await player.setAudioSource(AudioSource.uri(
-             Uri.file(path),
-             tag: MediaItem(
-               id: trackId,
-               title: track.title,
-               artist: "Generated Noise",
-             ),
-           ));
+           await player.setAudioSource(AudioSource.uri(Uri.file(path)), preload: true);
         }
       }
 
-      player.play();
+      // Set up player state listeners BEFORE starting playback
+      player.playingStream.listen(
+        (playing) {
+          notifyListeners();
+        },
+        onError: (error) {
+          addLog('Playing stream error for $trackId: $error');
+        },
+      );
+
+      // Listen for when player actually starts playing to clear loading state
+      player.processingStateStream.listen(
+        (state) {
+          if (state == ProcessingState.ready && player.playing) {
+            // Audio is loaded and playing - clear loading state
+            _loadingTracks.remove(trackId);
+            notifyListeners();
+          }
+        },
+        onError: (error) {
+          addLog('Processing state error for $trackId: $error');
+          _loadingTracks.remove(trackId);
+          notifyListeners();
+        },
+      );
+
+      // Start playback
+      await player.play();
+
+      // Fallback: Clear loading state after 5 seconds if not already cleared
+      Future.delayed(const Duration(seconds: 5), () {
+        if (_loadingTracks.contains(trackId)) {
+          addLog('Loading timeout for $trackId - clearing anyway');
+          _loadingTracks.remove(trackId);
+          notifyListeners();
+        }
+      });
     } catch (e) {
       addLog('Error playing $trackId: $e');
+      // Remove failed player
       _players.remove(trackId);
+      _loadingTracks.remove(trackId);
     }
+
     notifyListeners();
     _updateWakeLock();
   }
@@ -425,89 +674,483 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> pause(String trackId) async {
+    if (_players.containsKey(trackId)) {
+      addLog('Pausing $trackId');
+      await _players[trackId]!.pause();
+      notifyListeners();
+    }
+  }
+
+  Future<void> resume(String trackId) async {
+    if (_players.containsKey(trackId)) {
+      addLog('Resuming $trackId');
+      await _players[trackId]!.play();
+      notifyListeners();
+    }
+  }
+
   void setVolume(String trackId, double volume) {
     _volumes[trackId] = volume;
     if (_players.containsKey(trackId)) {
       _players[trackId]!.setVolume(volume);
     }
+    _saveVolumes();
     notifyListeners();
   }
-  
-  void stopAll() {
-    for (var p in _players.values) {
-      p.stop();
-      p.dispose();
+
+  Future<void> stopAll() async {
+    // Save current playing tracks before stopping (for resume functionality)
+    _stoppedTrackIds = _players.keys.toList();
+    _stoppedVolumes = {for (var id in _stoppedTrackIds) id: getVolume(id)};
+
+    addLog('Stopping ${_stoppedTrackIds.length} tracks: $_stoppedTrackIds');
+
+    // Stop all players and dispose them properly
+    final playersList = _players.entries.toList();
+    for (var entry in playersList) {
+      try {
+        addLog('Stopping player: ${entry.key}');
+        await entry.value.stop();
+        await entry.value.dispose();
+      } catch (e) {
+        addLog('Error stopping player ${entry.key}: $e');
+      }
     }
     _players.clear();
+    _loadingTracks.clear();
+
+    addLog('All players stopped. Players remaining: ${_players.length}');
     notifyListeners();
     _updateWakeLock();
+  }
+
+  Future<void> resumeStoppedTracks() async {
+    if (_stoppedTrackIds.isEmpty) {
+      addLog('No stopped tracks to resume');
+      return;
+    }
+
+    addLog('Resuming ${_stoppedTrackIds.length} tracks: $_stoppedTrackIds');
+
+    // Copy the list since we'll clear it
+    final tracksToPlay = List<String>.from(_stoppedTrackIds);
+    final volumesToUse = Map<String, double>.from(_stoppedVolumes);
+
+    // Clear stopped tracks
+    _stoppedTrackIds = [];
+    _stoppedVolumes = {};
+
+    // Start all tracks without awaiting each one
+    for (var trackId in tracksToPlay) {
+      if (!_visibleTracks.any((t) => t.id == trackId)) {
+        addLog('Skipping deleted track: $trackId');
+        continue;
+      }
+
+      // Set volume before playing
+      _volumes[trackId] = volumesToUse[trackId] ?? 0.7;
+
+      // Start playing without awaiting - fire and forget
+      play(trackId).catchError((e) {
+        addLog('Error playing $trackId: $e');
+      });
+    }
+
+    notifyListeners();
+  }
+
+  // --- Session Management ---
+  Future<void> _saveVolumes() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kVolumesKey, jsonEncode(_volumes));
+  }
+
+  Future<void> _saveSessionState() async {
+    if (_players.isEmpty) return; // Don't save empty session
+
+    final playingIds = _players.keys.where((id) => _players[id]!.playing).toList();
+    if (playingIds.isEmpty) return; // Only save if something is actually playing
+
+    final sessionVolumes = Map<String, double>.from(
+      {for (var id in playingIds) id: getVolume(id)}
+    );
+
+    final session = SessionState(
+      playingTrackIds: playingIds,
+      volumes: sessionVolumes,
+      savedAt: DateTime.now(),
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kLastSessionKey, jsonEncode(session.toJson()));
+    addLog('Saved session: ${playingIds.length} tracks');
+  }
+
+  Future<void> playLastSession() async {
+    if (_lastSession == null) {
+      addLog('No last session to restore');
+      return;
+    }
+
+    addLog('Restoring last session with ${_lastSession!.playingTrackIds.length} tracks');
+
+    // Stop current playback and wait for it to complete
+    await stopAll();
+
+    // Clear stopped tracks since we're playing something new
+    _stoppedTrackIds = [];
+    _stoppedVolumes = {};
+
+    // Add a small delay to ensure players are fully stopped
+    await Future.delayed(const Duration(milliseconds: 100));
+
+    // Restore each track with its volume - don't await each one
+    for (var trackId in _lastSession!.playingTrackIds) {
+      // Check if track still exists
+      if (!_visibleTracks.any((t) => t.id == trackId)) {
+        addLog('Skipping deleted track: $trackId');
+        continue;
+      }
+
+      // Set volume before playing
+      if (_lastSession!.volumes.containsKey(trackId)) {
+        _volumes[trackId] = _lastSession!.volumes[trackId]!;
+      }
+
+      // Fire and forget - don't await
+      addLog('Starting track: $trackId');
+      play(trackId).catchError((e) {
+        addLog('Error playing $trackId: $e');
+      });
+    }
+
+    addLog('Restored last session');
+    notifyListeners();
+  }
+
+  // --- Tile Reordering ---
+  Future<void> reorderTiles(int oldIndex, int newIndex) async {
+    if (oldIndex < newIndex) newIndex--;
+
+    final track = _visibleTracks.removeAt(oldIndex);
+    _visibleTracks.insert(newIndex, track);
+
+    // Update _tileOrder
+    _tileOrder.clear();
+    _tileOrder.addAll(_visibleTracks.map((t) => t.id));
+
+    // Persist
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kTileOrderKey, jsonEncode(_tileOrder));
+
+    notifyListeners();
+    addLog('Reordered tiles');
+  }
+
+  // --- Favorites Management ---
+  Future<void> saveFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(_favorites.map((f) => f.toJson()).toList());
+    await prefs.setString(kFavoritesKey, encoded);
+  }
+
+  Future<bool> saveCurrentAsFavorite(String name) async {
+    if (_favorites.length >= 5) {
+      addLog('Cannot save: Maximum 5 favorites reached');
+      return false;
+    }
+
+    final playingIds = _players.keys.where((id) => _players[id]!.playing).toList();
+    if (playingIds.isEmpty) {
+      addLog('No tracks playing to save');
+      return false;
+    }
+
+    final volumes = {for (var id in playingIds) id: getVolume(id)};
+
+    final favorite = FavoritePreset(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: name,
+      trackIds: playingIds,
+      volumes: volumes,
+      createdAt: DateTime.now(),
+    );
+
+    _favorites.add(favorite);
+    await saveFavorites();
+    addLog('Saved favorite: $name (${playingIds.length} tracks)');
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> playFavorite(String favoriteId) async {
+    final favorite = _favorites.firstWhere((f) => f.id == favoriteId);
+
+    addLog('Playing favorite "${favorite.name}" with ${favorite.trackIds.length} tracks: ${favorite.trackIds}');
+
+    // Stop current playback and wait for it to complete
+    await stopAll();
+
+    // Clear stopped tracks since we're playing something new
+    _stoppedTrackIds = [];
+    _stoppedVolumes = {};
+
+    // Add a small delay to ensure players are fully stopped
+    await Future.delayed(const Duration(milliseconds: 100));
+
+    // Play each track with its saved volume - don't await each one
+    for (var trackId in favorite.trackIds) {
+      if (!_visibleTracks.any((t) => t.id == trackId)) {
+        addLog('Skipping deleted track: $trackId');
+        continue;
+      }
+
+      _volumes[trackId] = favorite.volumes[trackId] ?? 0.7;
+
+      // Fire and forget - don't await
+      addLog('Starting favorite track: $trackId');
+      play(trackId).catchError((e) {
+        addLog('Error playing $trackId: $e');
+      });
+    }
+
+    // Update last used
+    final index = _favorites.indexWhere((f) => f.id == favoriteId);
+    _favorites[index] = favorite.copyWith(lastUsed: DateTime.now());
+    await saveFavorites();
+
+    addLog('Loaded favorite: ${favorite.name}');
+    notifyListeners();
+  }
+
+  Future<void> deleteFavorite(String favoriteId) async {
+    _favorites.removeWhere((f) => f.id == favoriteId);
+    await saveFavorites();
+    addLog('Deleted favorite');
+    notifyListeners();
+  }
+
+  Future<void> renameFavorite(String favoriteId, String newName) async {
+    final index = _favorites.indexWhere((f) => f.id == favoriteId);
+    if (index != -1) {
+      _favorites[index] = _favorites[index].copyWith(name: newName);
+      await saveFavorites();
+      addLog('Renamed favorite to: $newName');
+      notifyListeners();
+    }
+  }
+
+  Future<bool> overwriteFavorite(String favoriteId) async {
+    final playingIds = _players.keys.where((id) => _players[id]!.playing).toList();
+    if (playingIds.isEmpty) return false;
+
+    final index = _favorites.indexWhere((f) => f.id == favoriteId);
+    if (index == -1) return false;
+
+    final volumes = {for (var id in playingIds) id: getVolume(id)};
+    final old = _favorites[index];
+
+    _favorites[index] = FavoritePreset(
+      id: old.id,
+      name: old.name,
+      trackIds: playingIds,
+      volumes: volumes,
+      createdAt: old.createdAt,
+      lastUsed: DateTime.now(),
+    );
+
+    await saveFavorites();
+    addLog('Overwritten favorite: ${old.name}');
+    notifyListeners();
+    return true;
   }
 
   // --- Downloads ---
   bool isDownloaded(String trackId) => _downloadedIds.contains(trackId);
   bool isSampleDownloaded(String trackId) => _sampleIds.contains(trackId);
+  bool isOneHourDownloaded(String trackId) => _oneHourIds.contains(trackId);
   bool isDownloading(String trackId) => _activeDownloads.contains(trackId);
   double getDownloadProgress(String trackId) => _downloadProgress[trackId] ?? 0.0;
 
-  Future<void> downloadTrack(String trackId, {bool isSample = false}) async {
+  // Background download callbacks
+  void _onDownloadProgress(TaskProgressUpdate update) {
+    try {
+      final metadata = jsonDecode(update.task.metaData);
+      final trackId = metadata['trackId'] as String;
+
+      _downloadProgress[trackId] = update.progress;
+      notifyListeners();
+    } catch (e) {
+      addLog('Error processing download progress: $e');
+    }
+  }
+
+  void _onDownloadStatus(TaskStatusUpdate update) async {
+    try {
+      final metadata = jsonDecode(update.task.metaData);
+      final trackId = metadata['trackId'] as String;
+      final version = metadata['version'] as String;
+
+      switch (update.status) {
+        case TaskStatus.complete:
+          addLog('Download complete: $trackId ($version)');
+
+          // Update download sets
+          switch (version) {
+            case 'sample':
+              _sampleIds.add(trackId);
+              break;
+            case '1hr':
+              _oneHourIds.add(trackId);
+              break;
+            case 'full':
+              _downloadedIds.add(trackId);
+              break;
+          }
+
+          _activeDownloads.remove(trackId);
+          _downloadProgress.remove(trackId);
+          _downloadTasks.remove(trackId);
+          notifyListeners();
+          break;
+
+        case TaskStatus.failed:
+          addLog('Download failed: $trackId - ${update.exception}');
+          _activeDownloads.remove(trackId);
+          _downloadProgress.remove(trackId);
+          _downloadTasks.remove(trackId);
+          notifyListeners();
+          break;
+
+        case TaskStatus.canceled:
+          addLog('Download canceled: $trackId');
+          _activeDownloads.remove(trackId);
+          _downloadProgress.remove(trackId);
+          _downloadTasks.remove(trackId);
+          notifyListeners();
+          break;
+
+        case TaskStatus.paused:
+          addLog('Download paused: $trackId');
+          notifyListeners();
+          break;
+
+        default:
+          break;
+      }
+    } catch (e) {
+      addLog('Error processing download status: $e');
+    }
+  }
+
+  Future<void> _restoreDownloadStates() async {
+    try {
+      final records = await FileDownloader().database.allRecords();
+
+      for (var record in records) {
+        if (record.task.metaData.isNotEmpty) {
+          final metadata = jsonDecode(record.task.metaData);
+          final trackId = metadata['trackId'] as String;
+
+          if (record.status == TaskStatus.running ||
+              record.status == TaskStatus.enqueued) {
+            _activeDownloads.add(trackId);
+            _downloadProgress[trackId] = record.progress;
+            _downloadTasks[trackId] = record.task;
+          }
+        }
+      }
+
+      if (_activeDownloads.isNotEmpty) {
+        addLog('Restored ${_activeDownloads.length} active downloads');
+        notifyListeners();
+      }
+    } catch (e) {
+      addLog('Error restoring download states: $e');
+    }
+  }
+
+  Future<void> downloadTrack(String trackId, {String version = 'full'}) async {
     if (_activeDownloads.contains(trackId)) return;
 
     final track = _visibleTracks.firstWhere((t) => t.id == trackId);
-    
+
     // Skip downloads for generated tracks
     if (track.isGenerated) {
-      // Mark as "downloaded" so UI shows success if needed, though usually they are just available
       return;
     }
 
     _activeDownloads.add(trackId);
     _downloadProgress[trackId] = 0.0;
     notifyListeners();
-    _updateWakeLock(); // Keep screen on during download
 
-    addLog('Downloading ${track.title}...');
+    // Delete other versions first
+    await _deleteOtherVersions(trackId, version);
+
+    addLog('Starting background download: ${track.title} ($version)');
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final fileName = isSample ? 'sample_$trackId.mp3' : '$trackId.mp3';
-      final savePath = '${dir.path}/$fileName';
+      String fileName;
+      Map<String, String>? headers;
 
-      // Dio download
-      final dio = Dio();
-      final Options options = isSample ? Options(headers: {'Range': 'bytes=0-${5*1024*1024}'}) : Options();
-      
-      await dio.download(
-        track.url, 
-        savePath,
-        options: options,
-        onReceiveProgress: (received, total) {
-          if (total != -1) {
-             _downloadProgress[trackId] = received / total;
-             // Capping sample progress visually if needed, but simple usually works
-             notifyListeners();
-          }
-        },
+      switch (version) {
+        case 'sample':
+          fileName = 'sample_$trackId.mp3';
+          headers = {'Range': 'bytes=0-${5 * 1024 * 1024}'}; // 5MB for sample
+          break;
+        case '1hr':
+          fileName = '1hr_$trackId.mp3';
+          headers = {'Range': 'bytes=0-${60 * 1024 * 1024}'}; // ~60MB for 1hr
+          break;
+        case 'full':
+        default:
+          fileName = '$trackId.mp3';
+          headers = null; // No limit for full
+          break;
+      }
+
+      // Create background download task
+      final task = DownloadTask(
+        taskId: '$trackId-$version',
+        url: track.url,
+        filename: fileName,
+        directory: dir.path,
+        baseDirectory: BaseDirectory.applicationDocuments,
+        updates: Updates.statusAndProgress,
+        requiresWiFi: false,
+        allowPause: true,
+        headers: headers ?? {},
+        metaData: jsonEncode({
+          'trackId': trackId,
+          'version': version,
+          'title': track.title,
+        }),
+        retries: 3,
       );
 
-      // Verify
-      final file = File(savePath);
-      if (await file.exists() && await file.length() > 0) {
-        addLog('Download complete: $trackId');
-        if (isSample) {
-          _sampleIds.add(trackId);
-        } else {
-          _downloadedIds.add(trackId);
-        }
-      } else {
-        addLog('Download failed (empty file): $trackId');
-      }
+      _downloadTasks[trackId] = task;
+
+      // Enqueue for background download
+      await FileDownloader().enqueue(task);
+
+      addLog('Background download enqueued: ${track.title}');
     } catch (e) {
       addLog('Download failed: $e');
-      // Show toast logic handled in UI listening to state or via scaffold messenger
-    } finally {
       _activeDownloads.remove(trackId);
       _downloadProgress.remove(trackId);
       notifyListeners();
-      _updateWakeLock();
+    }
+  }
+
+  Future<void> cancelDownload(String trackId) async {
+    if (_downloadTasks.containsKey(trackId)) {
+      await FileDownloader().cancelTaskWithId(_downloadTasks[trackId]!.taskId);
+      _downloadTasks.remove(trackId);
+      _activeDownloads.remove(trackId);
+      _downloadProgress.remove(trackId);
+      notifyListeners();
+      addLog('Canceled download: $trackId');
     }
   }
 
@@ -518,24 +1161,51 @@ class AppState extends ChangeNotifier {
       if (await file.exists()) await file.delete();
       _downloadedIds.remove(trackId);
     }
-    
-    // Also check sample? Usually separate delete action or delete all? 
+
+    // Also check sample? Usually separate delete action or delete all?
     // For parity, let's just delete full download mostly.
-    
+
     notifyListeners();
+  }
+
+  Future<void> downloadAllSamples() async {
+    for (var track in _visibleTracks) {
+      if (!track.isGenerated && track.url.isNotEmpty) {
+        await downloadTrack(track.id, version: 'sample');
+      }
+    }
+  }
+
+  Future<void> downloadAllOneHour() async {
+    for (var track in _visibleTracks) {
+      if (!track.isGenerated && track.url.isNotEmpty) {
+        await downloadTrack(track.id, version: '1hr');
+      }
+    }
+  }
+
+  Future<void> downloadAllFull() async {
+    for (var track in _visibleTracks) {
+      if (!track.isGenerated && track.url.isNotEmpty) {
+        await downloadTrack(track.id, version: 'full');
+      }
+    }
   }
 
   Future<void> _checkDownloads() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final files = await dir.list().toList(); // Use async list() instead of listSync()
-      
+
       for (var f in files) {
         final name = f.uri.pathSegments.last;
         if (name.startsWith('sample_')) {
           final id = name.replaceFirst('sample_', '').replaceFirst('.mp3', '');
           _sampleIds.add(id);
-        } else if (name.endsWith('.mp3')) {
+        } else if (name.startsWith('1hr_')) {
+          final id = name.replaceFirst('1hr_', '').replaceFirst('.mp3', '');
+          _oneHourIds.add(id);
+        } else if (name.endsWith('.mp3') && !name.startsWith('custom_')) {
           final id = name.replaceFirst('.mp3', '');
           _downloadedIds.add(id);
         }
@@ -551,10 +1221,48 @@ class AppState extends ChangeNotifier {
     final dir = await getApplicationDocumentsDirectory();
     return '${dir.path}/$trackId.mp3';
   }
-  
+
   Future<String?> _getLocalSamplePath(String trackId) async {
     final dir = await getApplicationDocumentsDirectory();
     return '${dir.path}/sample_$trackId.mp3';
+  }
+
+  Future<String?> _getLocalOneHourPath(String trackId) async {
+    final dir = await getApplicationDocumentsDirectory();
+    return '${dir.path}/1hr_$trackId.mp3';
+  }
+
+  Future<void> _deleteOtherVersions(String trackId, String keepVersion) async {
+    final fullPath = await _getLocalFilePath(trackId);
+    final samplePath = await _getLocalSamplePath(trackId);
+    final oneHourPath = await _getLocalOneHourPath(trackId);
+
+    if (keepVersion != 'full' && fullPath != null) {
+      final file = File(fullPath);
+      if (await file.exists()) {
+        await file.delete();
+        _downloadedIds.remove(trackId);
+        addLog('Deleted full version of $trackId');
+      }
+    }
+
+    if (keepVersion != 'sample' && samplePath != null) {
+      final file = File(samplePath);
+      if (await file.exists()) {
+        await file.delete();
+        _sampleIds.remove(trackId);
+        addLog('Deleted sample version of $trackId');
+      }
+    }
+
+    if (keepVersion != '1hr' && oneHourPath != null) {
+      final file = File(oneHourPath);
+      if (await file.exists()) {
+        await file.delete();
+        _oneHourIds.remove(trackId);
+        addLog('Deleted 1hr version of $trackId');
+      }
+    }
   }
 
   // --- Sleep Timer ---

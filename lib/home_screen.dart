@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
 import 'state.dart';
-import 'models.dart';
 import 'components/audio_tile.dart';
 import 'components/settings_drawer.dart';
+import 'components/favorites_sheet.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -42,7 +43,7 @@ class HomeScreen extends StatelessWidget {
         backgroundColor: Theme.of(context).canvasColor,
         elevation: 0,
         title: Text(
-          "Background Noise", 
+          "Onkei (音景)",
           style: TextStyle(
             color: Theme.of(context).textTheme.bodyMedium?.color,
             fontWeight: FontWeight.bold,
@@ -50,42 +51,84 @@ class HomeScreen extends StatelessWidget {
           )
         ),
         actions: [
-          // Stop All Button (only if something is playing)
-          // Ideally check if players.isNotEmpty, but sticking to UI consistency
-          IconButton(
-            icon: const Icon(Icons.stop_circle_outlined),
-            tooltip: "Stop All",
-            onPressed: () => state.stopAll(),
+          // Play / Stop Toggle Button
+          Builder(
+            builder: (ctx) => IconButton(
+              icon: Icon(
+                state.hasPlayingTracks
+                    ? Icons.stop_circle_outlined
+                    : Icons.playlist_play,
+              ),
+              tooltip: state.hasPlayingTracks
+                  ? "Stop All"
+                  : (state.hasStoppedTracks ? "Resume" : "Play Last Set"),
+              color: Colors.grey[800],
+              onPressed: state.hasPlayingTracks
+                  ? () {
+                      // Just stop - don't do anything else
+                      state.stopAll();
+                    }
+                  : (state.hasStoppedTracks
+                      ? () {
+                          // Resume the tracks that were just stopped
+                          state.resumeStoppedTracks();
+                        }
+                      : (state.hasLastSession
+                          ? () {
+                              state.playLastSession();
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Restoring ${state.lastSession!.playingTrackIds.length} tracks',
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          : null)),
+            ),
           ),
-          
+
           // Edit Mode Toggle
           IconButton(
             icon: Icon(
               state.editMode ? Icons.check : Icons.edit,
-              color: state.editMode ? Theme.of(context).primaryColor : null
             ),
             tooltip: state.editMode ? "Done" : "Edit Tiles",
+            color: Colors.grey[800],
             onPressed: () => state.toggleEditMode(),
           ),
-          
+
           if (state.editMode)
              IconButton(
                icon: const Icon(Icons.add),
                tooltip: "Add Custom Track",
+               color: Colors.grey[800],
                onPressed: () => state.addCustomTrack(),
              ),
-          
-          // Log Toggle
+
+          // Favorites Button
           IconButton(
-            icon: Icon(Icons.terminal, color: state.showDebugLogs ? Theme.of(context).primaryColor : null),
-            tooltip: "Debug Logs",
-            onPressed: () => state.toggleDebugLogs(),
+            icon: Icon(
+              state.favorites.isEmpty ? Icons.favorite_border : Icons.favorite,
+            ),
+            tooltip: "Favorites",
+            color: Colors.grey[800],
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (ctx) => const FavoritesSheet(),
+              );
+            },
           ),
 
           // Settings (opens drawer)
           Builder(
             builder: (ctx) => IconButton(
               icon: const Icon(Icons.settings),
+              color: Colors.grey[800],
               onPressed: () => Scaffold.of(ctx).openEndDrawer(),
             ),
           ),
@@ -99,27 +142,48 @@ class HomeScreen extends StatelessWidget {
           // Responsive grid
           int crossAxisCount = constraints.maxWidth > 600 ? 3 : 2;
           if (constraints.maxWidth > 900) crossAxisCount = 4;
-          
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              childAspectRatio: 1.1,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
-            ),
-            itemCount: state.visibleTracks.length,
-            itemBuilder: (context, index) {
-              final track = state.visibleTracks[index];
-              
-              // Handle "hidden" logic if we want to respect hidden tiles
-              // State doesn't expose list filtered by hidden yet, let's just do it here if possible
-              // But GridView builder index matching is tricky if we filter on the fly without a separate list.
-              // For now, let's assume we show all, or if strictly parity, we need a filtered list in State.
-              // Let's defer "hiding" being persistent visual removal for this GridView. 
-              // Instead, we might just dim them or show them if "Edit Mode" is on.
-              
-              return AudioTile(track: track);
+
+          // Generate children
+          final generatedChildren = state.visibleTracks.map((track) {
+            return AudioTile(
+              key: ValueKey(track.id),
+              track: track,
+            );
+          }).toList();
+
+          return ReorderableBuilder<AudioTile>(
+            onReorder: (reorderedListFunction) {
+              if (state.editMode) {
+                // The reorderedListFunction takes the current list and returns the reordered list
+                final reorderedChildren = reorderedListFunction(generatedChildren);
+
+                // Map widgets back to track IDs to find what moved
+                final originalIds = generatedChildren.map((child) => (child.key as ValueKey?)?.value as String).toList();
+                final reorderedIds = reorderedChildren.map((child) => (child.key as ValueKey?)?.value as String).toList();
+
+                // Find the first item that moved
+                for (int newIndex = 0; newIndex < reorderedIds.length; newIndex++) {
+                  final trackId = reorderedIds[newIndex];
+                  final oldIndex = originalIds.indexOf(trackId);
+                  if (oldIndex != newIndex) {
+                    state.reorderTiles(oldIndex, newIndex);
+                    break;
+                  }
+                }
+              }
+            },
+            children: generatedChildren,
+            builder: (children) {
+              return GridView(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  childAspectRatio: 1.1,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 16,
+                ),
+                children: children,
+              );
             },
           );
         },

@@ -1,29 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:just_audio_background/just_audio_background.dart';
-import 'dart:io' show Platform;
 import 'state.dart';
 import 'home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Skip background audio init on Android for now to prevent hanging
-  // Audio will still work, just without lock screen controls
-  if (!Platform.isAndroid) {
-    try {
-      await JustAudioBackground.init(
-        androidNotificationChannelId: 'com.example.background_noise_player.channel.audio',
-        androidNotificationChannelName: 'Background Noise',
-        androidNotificationOngoing: true,
-      );
-    } catch (e) {
-      debugPrint('JustAudioBackground.init failed: $e');
-    }
-  }
-  
+
   runApp(
     MultiProvider(
       providers: [
@@ -105,9 +88,9 @@ class MyApp extends StatelessWidget {
       ),
       cardColor: tileBg,
       canvasColor: secondaryBg, // used for header/panels
-      highlightColor: activeTile, // used for playing state
-      indicatorColor: accent,
+      highlightColor: activeTile,
       useMaterial3: true,
+      tabBarTheme: TabBarThemeData(indicatorColor: accent),
     );
   }
 

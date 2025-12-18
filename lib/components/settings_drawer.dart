@@ -65,7 +65,7 @@ class SettingsDrawer extends StatelessWidget {
                       filled: true,
                       fillColor: theme.cardColor,
                     ),
-                    value: 0, 
+                    initialValue: 0, 
                     // This is simplified; ideally bind to actual timer value state if we persisted "selected minutes"
                     // But state has logic for it.
                     items: const [
@@ -106,26 +106,49 @@ class SettingsDrawer extends StatelessWidget {
 
                   // DOWNLOADS SECTION
                   _buildSectionHeader("OFFLINE AUDIO", theme),
-                  _buildDownloadAction(
-                    context, 
-                    "Download All Tracks", 
-                    Icons.download_for_offline, 
-                    onTap: () async {
-                      // Trigger all downloads
-                      for (var t in AudioData.allTracks) {
-                        if (t.isGenerated) continue;
-                        if (!state.isDownloaded(t.id)) {
-                           // don't await sequentially, let them queue or parallel
-                           state.downloadTrack(t.id);
-                        }
-                      }
-                    }
+                  const Text(
+                    "Download all tracks in a specific version:",
+                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildDownloadAction(
+                          context,
+                          "Samples",
+                          Icons.snippet_folder,
+                          color: Colors.blue,
+                          onTap: () => state.downloadAllSamples(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildDownloadAction(
+                          context,
+                          "1hr",
+                          Icons.timer,
+                          color: Colors.orange,
+                          onTap: () => state.downloadAllOneHour(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildDownloadAction(
+                          context,
+                          "Full",
+                          Icons.download_for_offline,
+                          color: Colors.green,
+                          onTap: () => state.downloadAllFull(),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   _buildDownloadAction(
-                    context, 
-                    "Purge All Downloads", 
-                    Icons.delete_forever, 
+                    context,
+                    "Purge All Downloads",
+                    Icons.delete_forever,
                     isDestructive: true,
                     onTap: () async {
                       for (var t in AudioData.allTracks) {
@@ -142,39 +165,77 @@ class SettingsDrawer extends StatelessWidget {
                   ...AudioData.allTracks.where((t) => !t.isGenerated).map((track) {
                      final isDownloaded = state.isDownloaded(track.id);
                      final isSample = state.isSampleDownloaded(track.id);
+                     final isOneHour = state.isOneHourDownloaded(track.id);
                      final isDownloading = state.isDownloading(track.id);
-                     
-                     return Container(
-                       margin: const EdgeInsets.only(bottom: 8),
-                       padding: const EdgeInsets.all(8),
-                       decoration: BoxDecoration(
-                         color: theme.cardColor,
-                         borderRadius: BorderRadius.circular(8),
-                         border: Border.all(color: Colors.black12),
-                       ),
-                       child: Row(
-                         children: [
-                           Expanded(child: Text(track.title, style: const TextStyle(fontSize: 13))),
-                           if (isDownloading)
-                             const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                           else ...[
-                             // Sample Button
-                             if (!isDownloaded)
-                               IconButton(
-                                 icon: Icon(Icons.hourglass_empty, size: 20, color: isSample ? Colors.green : Colors.grey),
-                                 tooltip: "Download Sample",
-                                 onPressed: isSample ? null : () => state.downloadTrack(track.id, isSample: true),
+                     final hasAnyDownload = isDownloaded || isSample || isOneHour;
+
+                     return InkWell(
+                       onTap: () {
+                         // Show download dialog
+                         showDialog(
+                           context: context,
+                           builder: (ctx) => _DownloadDialogInSettings(track: track),
+                         );
+                       },
+                       child: Container(
+                         margin: const EdgeInsets.only(bottom: 8),
+                         padding: const EdgeInsets.all(12),
+                         decoration: BoxDecoration(
+                           color: theme.cardColor,
+                           borderRadius: BorderRadius.circular(8),
+                           border: Border.all(color: Colors.black12),
+                         ),
+                         child: Row(
+                           children: [
+                             Expanded(
+                               child: Column(
+                                 crossAxisAlignment: CrossAxisAlignment.start,
+                                 children: [
+                                   Text(track.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                   if (hasAnyDownload)
+                                     Row(
+                                       children: [
+                                         if (isSample)
+                                           Container(
+                                             margin: const EdgeInsets.only(right: 4, top: 4),
+                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                             decoration: BoxDecoration(
+                                               color: Colors.blue.withOpacity(0.2),
+                                               borderRadius: BorderRadius.circular(4),
+                                             ),
+                                             child: const Text("Sample", style: TextStyle(fontSize: 9, color: Colors.blue)),
+                                           ),
+                                         if (isOneHour)
+                                           Container(
+                                             margin: const EdgeInsets.only(right: 4, top: 4),
+                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                             decoration: BoxDecoration(
+                                               color: Colors.orange.withOpacity(0.2),
+                                               borderRadius: BorderRadius.circular(4),
+                                             ),
+                                             child: const Text("1hr", style: TextStyle(fontSize: 9, color: Colors.orange)),
+                                           ),
+                                         if (isDownloaded)
+                                           Container(
+                                             margin: const EdgeInsets.only(top: 4),
+                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                             decoration: BoxDecoration(
+                                               color: Colors.green.withOpacity(0.2),
+                                               borderRadius: BorderRadius.circular(4),
+                                             ),
+                                             child: const Text("Full", style: TextStyle(fontSize: 9, color: Colors.green)),
+                                           ),
+                                       ],
+                                     ),
+                                 ],
                                ),
-                             // Full Button
-                             IconButton(
-                               icon: Icon(isDownloaded ? Icons.check_circle : Icons.download, 
-                                 size: 20, 
-                                 color: isDownloaded ? Colors.green : theme.primaryColor
-                               ),
-                               onPressed: isDownloaded ? null : () => state.downloadTrack(track.id),
                              ),
-                           ]
-                         ],
+                             if (isDownloading)
+                               const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                             else
+                               Icon(Icons.download, size: 20, color: theme.primaryColor),
+                           ],
+                         ),
                        ),
                      );
                   }).toList(),
@@ -261,27 +322,151 @@ class SettingsDrawer extends StatelessWidget {
     );
   }
   
-  Widget _buildDownloadAction(BuildContext context, String label, IconData icon, {bool isDestructive = false, required VoidCallback onTap}) {
+  Widget _buildDownloadAction(BuildContext context, String label, IconData icon, {bool isDestructive = false, Color? color, required VoidCallback onTap}) {
+    final effectiveColor = isDestructive ? Colors.red : (color ?? Theme.of(context).primaryColor);
+
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDestructive ? Colors.red.withOpacity(0.1) : Theme.of(context).cardColor,
+          color: isDestructive ? Colors.red.withOpacity(0.1) : (color?.withOpacity(0.1) ?? Theme.of(context).cardColor),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDestructive ? Colors.red.withOpacity(0.3) : Colors.black12),
+          border: Border.all(color: isDestructive ? Colors.red.withOpacity(0.3) : (color?.withOpacity(0.3) ?? Colors.black12)),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: isDestructive ? Colors.red : Theme.of(context).primaryColor),
-            const SizedBox(width: 8),
+            Icon(icon, size: 18, color: effectiveColor),
+            const SizedBox(height: 4),
             Text(
-              label, 
+              label,
               style: TextStyle(
-                color: isDestructive ? Colors.red : Theme.of(context).primaryColor,
-                fontWeight: FontWeight.w600
-              )
+                color: effectiveColor,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DownloadDialogInSettings extends StatelessWidget {
+  final Track track;
+  const _DownloadDialogInSettings({required this.track});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final hasSample = state.isSampleDownloaded(track.id);
+    final hasOneHour = state.isOneHourDownloaded(track.id);
+    final hasFull = state.isDownloaded(track.id);
+
+    return AlertDialog(
+      title: Text("Download ${track.title}"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Select version to download:", style: TextStyle(fontSize: 14)),
+          const SizedBox(height: 12),
+          const Text(
+            "Note: Downloading a new version will delete any previously downloaded version.",
+            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          _downloadButton(
+            context,
+            state,
+            "Sample (~5MB)",
+            "Quick preview - first 5 minutes",
+            hasSample,
+            Colors.blue,
+            () {
+              state.downloadTrack(track.id, version: 'sample');
+              Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          _downloadButton(
+            context,
+            state,
+            "1 Hour (~60MB)",
+            "Medium length for shorter sessions",
+            hasOneHour,
+            Colors.orange,
+            () {
+              state.downloadTrack(track.id, version: '1hr');
+              Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          _downloadButton(
+            context,
+            state,
+            "Full Length",
+            "Complete audio file (${track.duration})",
+            hasFull,
+            Colors.green,
+            () {
+              state.downloadTrack(track.id, version: 'full');
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+      ],
+    );
+  }
+
+  Widget _downloadButton(
+    BuildContext context,
+    AppState state,
+    String title,
+    String description,
+    bool isDownloaded,
+    Color color,
+    VoidCallback onPressed,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isDownloaded ? color.withOpacity(0.3) : color,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (isDownloaded)
+                  const Icon(Icons.check_circle, size: 16),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
         ),

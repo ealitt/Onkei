@@ -9,27 +9,9 @@
     },
     {
       "name": "async",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/async-2.13.0",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/async-2.11.0",
       "packageUri": "lib/",
-      "languageVersion": "3.4"
-    },
-    {
-      "name": "audio_service",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/audio_service-0.18.18",
-      "packageUri": "lib/",
-      "languageVersion": "3.6"
-    },
-    {
-      "name": "audio_service_platform_interface",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/audio_service_platform_interface-0.1.3",
-      "packageUri": "lib/",
-      "languageVersion": "2.14"
-    },
-    {
-      "name": "audio_service_web",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/audio_service_web-0.1.4",
-      "packageUri": "lib/",
-      "languageVersion": "3.3"
+      "languageVersion": "2.18"
     },
     {
       "name": "audio_session",
@@ -38,10 +20,16 @@
       "languageVersion": "3.4"
     },
     {
-      "name": "boolean_selector",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/boolean_selector-2.1.2",
+      "name": "background_downloader",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/background_downloader-8.9.5",
       "packageUri": "lib/",
-      "languageVersion": "3.1"
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "boolean_selector",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/boolean_selector-2.1.1",
+      "packageUri": "lib/",
+      "languageVersion": "2.17"
     },
     {
       "name": "characters",
@@ -63,9 +51,9 @@
     },
     {
       "name": "cross_file",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/cross_file-0.3.5+1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/cross_file-0.3.4+2",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.3"
     },
     {
       "name": "crypto",
@@ -105,9 +93,9 @@
     },
     {
       "name": "ffi",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/ffi-2.1.4",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/ffi-2.1.3",
       "packageUri": "lib/",
-      "languageVersion": "3.7"
+      "languageVersion": "3.3"
     },
     {
       "name": "file",
@@ -140,12 +128,6 @@
       "languageVersion": "2.17"
     },
     {
-      "name": "flutter_cache_manager",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_cache_manager-3.4.1",
-      "packageUri": "lib/",
-      "languageVersion": "3.0"
-    },
-    {
       "name": "flutter_colorpicker",
       "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_colorpicker-1.1.0",
       "packageUri": "lib/",
@@ -159,9 +141,15 @@
     },
     {
       "name": "flutter_plugin_android_lifecycle",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_plugin_android_lifecycle-2.0.33",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_plugin_android_lifecycle-2.0.26",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "flutter_reorderable_grid_view",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_reorderable_grid_view-5.5.2",
+      "packageUri": "lib/",
+      "languageVersion": "3.3"
     },
     {
       "name": "flutter_shaders",
@@ -171,9 +159,9 @@
     },
     {
       "name": "flutter_svg",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_svg-2.2.3",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/flutter_svg-2.1.0",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.4"
     },
     {
       "name": "flutter_test",
@@ -189,9 +177,9 @@
     },
     {
       "name": "google_fonts",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/google_fonts-6.3.3",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/google_fonts-6.3.0",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "2.14"
     },
     {
       "name": "http",
@@ -201,9 +189,9 @@
     },
     {
       "name": "http_parser",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/http_parser-4.1.2",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/http_parser-4.0.2",
       "packageUri": "lib/",
-      "languageVersion": "3.4"
+      "languageVersion": "2.12"
     },
     {
       "name": "hugeicons",
@@ -212,20 +200,8 @@
       "languageVersion": "2.18"
     },
     {
-      "name": "js",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/js-0.7.2",
-      "packageUri": "lib/",
-      "languageVersion": "3.7"
-    },
-    {
       "name": "just_audio",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/just_audio-0.9.46",
-      "packageUri": "lib/",
-      "languageVersion": "3.0"
-    },
-    {
-      "name": "just_audio_background",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/just_audio_background-0.0.1-beta.17",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/just_audio-0.10.5",
       "packageUri": "lib/",
       "languageVersion": "3.6"
     },
@@ -270,6 +246,12 @@
       "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/lints-2.1.1",
       "packageUri": "lib/",
       "languageVersion": "3.0"
+    },
+    {
+      "name": "logging",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/logging-1.3.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.4"
     },
     {
       "name": "matcher",
@@ -333,15 +315,15 @@
     },
     {
       "name": "path_provider_android",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/path_provider_android-2.2.22",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/path_provider_android-2.2.15",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.5"
     },
     {
       "name": "path_provider_foundation",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/path_provider_foundation-2.5.1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/path_provider_foundation-2.4.1",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.3"
     },
     {
       "name": "path_provider_linux",
@@ -363,9 +345,9 @@
     },
     {
       "name": "petitparser",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/petitparser-7.0.1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/petitparser-6.0.2",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.2"
     },
     {
       "name": "phosphor_flutter",
@@ -399,21 +381,21 @@
     },
     {
       "name": "shared_preferences",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences-2.5.4",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences-2.5.3",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.5"
     },
     {
       "name": "shared_preferences_android",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences_android-2.4.18",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences_android-2.4.7",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.5"
     },
     {
       "name": "shared_preferences_foundation",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.5.6",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.5.4",
       "packageUri": "lib/",
-      "languageVersion": "3.9"
+      "languageVersion": "3.4"
     },
     {
       "name": "shared_preferences_linux",
@@ -447,39 +429,9 @@
     },
     {
       "name": "source_span",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/source_span-1.10.1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/source_span-1.10.0",
       "packageUri": "lib/",
-      "languageVersion": "3.1"
-    },
-    {
-      "name": "sqflite",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/sqflite-2.4.2",
-      "packageUri": "lib/",
-      "languageVersion": "3.7"
-    },
-    {
-      "name": "sqflite_android",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/sqflite_android-2.4.2+2",
-      "packageUri": "lib/",
-      "languageVersion": "3.9"
-    },
-    {
-      "name": "sqflite_common",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/sqflite_common-2.5.6",
-      "packageUri": "lib/",
-      "languageVersion": "3.8"
-    },
-    {
-      "name": "sqflite_darwin",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/sqflite_darwin-2.4.2",
-      "packageUri": "lib/",
-      "languageVersion": "3.7"
-    },
-    {
-      "name": "sqflite_platform_interface",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/sqflite_platform_interface-2.4.0",
-      "packageUri": "lib/",
-      "languageVersion": "3.5"
+      "languageVersion": "2.18"
     },
     {
       "name": "stack_trace",
@@ -495,21 +447,21 @@
     },
     {
       "name": "string_scanner",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/string_scanner-1.4.1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/string_scanner-1.2.0",
       "packageUri": "lib/",
-      "languageVersion": "3.1"
+      "languageVersion": "2.18"
     },
     {
       "name": "synchronized",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/synchronized-3.4.0",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/synchronized-3.3.0+3",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.5"
     },
     {
       "name": "term_glyph",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/term_glyph-1.2.2",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/term_glyph-1.2.1",
       "packageUri": "lib/",
-      "languageVersion": "3.1"
+      "languageVersion": "2.12"
     },
     {
       "name": "test_api",
@@ -531,9 +483,9 @@
     },
     {
       "name": "vector_graphics",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vector_graphics-1.1.19",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vector_graphics-1.1.18",
       "packageUri": "lib/",
-      "languageVersion": "3.6"
+      "languageVersion": "3.4"
     },
     {
       "name": "vector_graphics_codec",
@@ -543,9 +495,9 @@
     },
     {
       "name": "vector_graphics_compiler",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vector_graphics_compiler-1.1.19",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vector_graphics_compiler-1.1.16",
       "packageUri": "lib/",
-      "languageVersion": "3.7"
+      "languageVersion": "3.4"
     },
     {
       "name": "vector_math",
@@ -555,9 +507,9 @@
     },
     {
       "name": "vm_service",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vm_service-15.0.2",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/vm_service-14.2.5",
       "packageUri": "lib/",
-      "languageVersion": "3.5"
+      "languageVersion": "3.3"
     },
     {
       "name": "wakelock_plus",
@@ -579,9 +531,9 @@
     },
     {
       "name": "win32",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/win32-5.15.0",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/win32-5.10.1",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.5"
     },
     {
       "name": "xdg_directories",
@@ -591,9 +543,9 @@
     },
     {
       "name": "xml",
-      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/xml-6.6.1",
+      "rootUri": "file:///Users/eammon/.pub-cache/hosted/pub.dev/xml-6.5.0",
       "packageUri": "lib/",
-      "languageVersion": "3.8"
+      "languageVersion": "3.2"
     },
     {
       "name": "background_noise_player",

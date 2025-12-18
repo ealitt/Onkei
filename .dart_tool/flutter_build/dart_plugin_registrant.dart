@@ -9,11 +9,9 @@ import 'dart:io'; // flutter_ignore: dart_io_import.
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:path_provider_android/path_provider_android.dart' as path_provider_android;
 import 'package:shared_preferences_android/shared_preferences_android.dart' as shared_preferences_android;
-import 'package:sqflite_android/sqflite_android.dart' as sqflite_android;
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
-import 'package:sqflite_darwin/sqflite_darwin.dart' as sqflite_darwin;
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
 import 'package:path_provider_linux/path_provider_linux.dart' as path_provider_linux;
@@ -22,7 +20,6 @@ import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
-import 'package:sqflite_darwin/sqflite_darwin.dart' as sqflite_darwin;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
 import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
@@ -63,15 +60,6 @@ class _PluginRegistrant {
         );
       }
 
-      try {
-        sqflite_android.SqfliteAndroid.registerWith();
-      } catch (err) {
-        print(
-          '`sqflite_android` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
     } else if (Platform.isIOS) {
       try {
         file_picker.FilePickerIO.registerWith();
@@ -96,15 +84,6 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`shared_preferences_foundation` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
-      try {
-        sqflite_darwin.SqfliteDarwin.registerWith();
-      } catch (err) {
-        print(
-          '`sqflite_darwin` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -179,15 +158,6 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`shared_preferences_foundation` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
-      try {
-        sqflite_darwin.SqfliteDarwin.registerWith();
-      } catch (err) {
-        print(
-          '`sqflite_darwin` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
