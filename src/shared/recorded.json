@@ -1,0 +1,210 @@
+[
+  {
+    "id": "rain",
+    "name": "Rain",
+    "group": "Rain",
+    "description": "Long, easy steady rain",
+    "tags": [
+      "rain",
+      "sleep",
+      "focus"
+    ],
+    "hue": 215,
+    "title": "long_easy_rain_08.wav",
+    "author": "joedeshon",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/joedeshon/sounds/430765/",
+    "bytes": 1306014,
+    "rev": "ff1d6aaa4e",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "thunder",
+    "name": "Thunderstorm",
+    "group": "Rain",
+    "description": "Soft rain with rolling thunder",
+    "tags": [
+      "rain",
+      "thunder",
+      "storm",
+      "sleep"
+    ],
+    "hue": 245,
+    "title": "Thunderstorm with Soft Rain",
+    "author": "The_Isot_is_Back",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/The_Isot_is_Back/sounds/641185/",
+    "bytes": 1302858,
+    "rev": "865a26045b",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "campfire",
+    "name": "Campfire",
+    "group": "Fire",
+    "description": "Crackling campfire",
+    "tags": [
+      "fire",
+      "campfire",
+      "crackling",
+      "cozy"
+    ],
+    "hue": 22,
+    "title": "Campfire 02",
+    "author": "HECKFRICKER",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/HECKFRICKER/sounds/729396/",
+    "bytes": 1426086,
+    "rev": "b2d5e92f5a",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "beach",
+    "name": "Beach Waves",
+    "group": "Water",
+    "description": "Waves on the beach, best on headphones",
+    "tags": [
+      "ocean",
+      "waves",
+      "beach",
+      "sleep"
+    ],
+    "hue": 190,
+    "title": "Binaural Beach Waves 4.wav",
+    "author": "Benbojangles",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/Benbojangles/sounds/457149/",
+    "bytes": 1305932,
+    "rev": "257b75dc7d",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "ocean",
+    "name": "Ocean Cliff",
+    "group": "Water",
+    "description": "Ocean swell below a cliff in Cascais, Portugal",
+    "tags": [
+      "ocean",
+      "waves",
+      "deep",
+      "sleep"
+    ],
+    "hue": 205,
+    "title": "1164 Ocean waves from a cliff",
+    "author": "Piotrek Zyla",
+    "license": "Public Domain Mark 1.0",
+    "page": "https://archive.org/details/aporee_64543_74487",
+    "bytes": 1310596,
+    "rev": "265520e9c4",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "stream",
+    "name": "Stream",
+    "group": "Water",
+    "description": "Flowing water stream",
+    "tags": [
+      "river",
+      "stream",
+      "water",
+      "focus"
+    ],
+    "hue": 175,
+    "title": "Water stream",
+    "author": "chrov_",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/chrov_/sounds/550756/",
+    "bytes": 1357629,
+    "rev": "2e3f2ecb5f",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "waterfall",
+    "name": "Waterfall",
+    "group": "Water",
+    "description": "Skógafoss, Iceland",
+    "tags": [
+      "waterfall",
+      "water",
+      "focus",
+      "masking"
+    ],
+    "hue": 198,
+    "title": "Skógafoss",
+    "author": "Albert Murillo",
+    "license": "CC0 1.0",
+    "page": "https://archive.org/details/Skgafoss",
+    "bytes": 1306519,
+    "rev": "fc30205d06",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "birds",
+    "name": "Forest Birds",
+    "group": "Nature",
+    "description": "Birdsong in a forest",
+    "tags": [
+      "birds",
+      "forest",
+      "morning",
+      "nature"
+    ],
+    "hue": 110,
+    "title": "forest birds.wav",
+    "author": "Desmond178",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/Desmond178/sounds/581727/",
+    "bytes": 1306153,
+    "rev": "23ccda4aa6",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "crickets",
+    "name": "Night Crickets",
+    "group": "Nature",
+    "description": "Crickets on a summer night in Kraków, Poland",
+    "tags": [
+      "crickets",
+      "night",
+      "nature",
+      "sleep"
+    ],
+    "hue": 85,
+    "title": "(834 AB) Night crickets only",
+    "author": "Piotrek Zyla",
+    "license": "Public Domain Mark 1.0",
+    "page": "https://archive.org/details/aporee_51783_62256",
+    "bytes": 1310997,
+    "rev": "d0f4d63fa8",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  },
+  {
+    "id": "wind",
+    "name": "Wind in Trees",
+    "group": "Nature",
+    "description": "Wind through trees in Bir Zeit, Palestine",
+    "tags": [
+      "wind",
+      "trees",
+      "nature"
+    ],
+    "hue": 150,
+    "title": "Wind in trees, passing cars, residential ambience",
+    "author": "sounds_from_palestine",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/sounds_from_palestine/sounds/817606/",
+    "bytes": 1307807,
+    "rev": "1b34674d0f",
+    "loopStart": 0.25,
+    "loopEnd": 80.25
+  }
+]

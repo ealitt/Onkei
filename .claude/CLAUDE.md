@@ -1,271 +1,58 @@
-# Flutter Project Guidelines
+# Onkei
 
-## Project Overview
+A background noise mixer: an installable web app for iPhone, with a small local
+server that serves it and exposes it to agents over MCP. For personal use.
 
-Flutter application for a background noise player. This noise player consists of selectable tiles that corresponds to specific sound files or streamable audio sources. Multiple audio tiles can be selected to be played overlayed over eachother. Sounds are looped unless stopped. This audio player app is made for focus, sleep, meditation, and relaxation.
+## Stack
 
-## Technology Stack
+- TypeScript, Preact with signals, Vite. Web Audio for sound.
+- Node 22.18+ runs `server/*.ts` directly, so use only erasable TypeScript
+  syntax and write `.ts` extensions in imports.
 
-- **Flutter SDK**: 3.24+ (latest stable)
-- **State Management**: Riverpod 3.0
-- **Architecture**: MVVM (Model-View-ViewModel)
-- **Navigation**: go_router
-- **Backend/API**: REST API / Firebase
-- **Local Storage**: shared_preferences (for settings/tokens)
-- **Additional Storage**: Hive (if complex data storage needed)
-
-## Project Structure
+## Layout
 
 ```
-lib/
-├── core/              # Core utilities, constants, theme, extensions
-├── data/              # Repositories and services (Model layer)
-│   ├── models/        # Domain models
-│   ├── repositories/  # Repository classes
-│   └── services/      # API services, platform services
-├── ui/                # Views and ViewModels (organized by feature)
-│   ├── home/
-│   │   ├── home_screen.dart
-│   │   └── home_viewmodel.dart
-│   ├── settings/
-│   │   ├── settings_screen.dart
-│   │   └── settings_viewmodel.dart
-│   └── core/          # Shared widgets, theme
-└── main.dart
+src/shared/   catalog of sounds, and the types shared with the server
+src/audio/    engine, noise, sleep fade, audio cache, output to iOS
+src/state/    signals and every action on them; the UI and agents both use these
+src/ui/       components, styles, and all user-facing text in strings.ts
+src/sw.js     service worker for the app shell (audio is cached separately)
+server/       static files, relay to open players (hub), MCP tools
+sounds/       sources and licenses of the recordings
+tools/        builds the loops in public/sounds and src/shared/recorded.json
 ```
 
-## Development Commands
+## Commands
 
 ```bash
-# Setup
-flutter pub get
-flutter pub upgrade
-
-# Code generation (if using freezed, json_serializable, or riverpod_generator)
-dart run build_runner build --delete-conflicting-outputs
-dart run build_runner watch --delete-conflicting-outputs
-
-# Testing
-flutter test                          # Run all tests
-flutter test test/unit/              # Unit tests only
-flutter test test/widget/            # Widget tests only
-
-# Code quality
-flutter analyze
-dart format lib/
-dart fix --apply
-
-# Build
-flutter build apk --release          # Android
-flutter build ios --release          # iOS
+npm run dev      # app with live reload; run "npm start" too for /api
+npm run check    # types
+npm test         # tests
+npm run build && npm start
+npm run sounds   # rebuild the loops; needs ffmpeg
 ```
 
-## Coding Conventions
+Run `npm run check` and `npm test` before a commit. Use conventional commits.
 
-### Widget Best Practices
+## Things that are easy to break
 
-- Use `StatelessWidget` for UI without internal state
-- Use `ConsumerWidget` (from Riverpod) for widgets that watch providers
-- Use `ConsumerStatefulWidget` only when you need both state and lifecycle methods
-- Prefer `const` constructors for immutable widgets
-- Use `ListView.builder` for long lists, never `ListView` with children array
-- Extract complex widgets to separate files, not methods
+- iOS starts sound only from a tap. In `Engine.play` nothing may be awaited
+  before the context and the media element have both been started.
+- iOS ignores `volume` on media elements, so volumes have to be gain nodes.
+- `AudioContext.resume()` can hang for good after the app was in the background
+  (WebKit bug 291892). `Engine.recover` then builds a new context.
+- The sleep fade is scheduled on the audio clock. Do not move it to a timer:
+  iOS throttles timers behind a locked screen.
+- Recorded loops play from `loopStart` to `loopEnd`, not the whole file, because
+  AAC adds silence at the ends.
+- Decoded audio takes about 27 MB per layer, hence the limit of 8.
+- Presets live only on the device. The server keeps no copy.
+- The server listens on 127.0.0.1 and checks Host and Origin. Keep both.
 
-### Styling
+## Conventions
 
-- Use `Theme.of(context)` for colors, never hardcoded values
-- Define text styles in theme, reference with `Theme.of(context).textTheme`
-- Use responsive sizing with `MediaQuery.of(context).size`
-
-### Riverpod Patterns
-
-- Use `@riverpod` annotation with code generation for new providers
-- ViewModels should be `AsyncNotifier` or `Notifier` classes
-- Watch providers in widgets using `ref.watch()`
-- Use `ref.read()` for one-time reads in callbacks
-- Use `ref.listen()` to react to state changes (navigation, snackbars)
-
-### Navigation with go_router
-
-- Define all routes in a single `router.dart` file
-- Use `context.go()` for replacing the route
-- Use `context.push()` for adding to navigation stack
-- Pass simple data via path parameters or query parameters
-- Use `extra` parameter for complex objects (not serializable in URL)
-
-### Data Layer
-
-- All API calls go through repository classes
-- Use models with `fromJson`/`toJson` methods
-- Handle errors at the repository level
-- Return `AsyncValue<T>` from repositories for automatic loading/error states
-
-### Local Storage
-
-- Use `shared_preferences` for:
-  - User settings and preferences
-  - Authentication tokens
-  - Simple key-value data
-- Use `flutter_secure_storage` for sensitive data like API keys
-- Consider Hive only if you need to store complex objects or large datasets
-
-## Testing Requirements
-
-- **Unit tests required** for all business logic and repositories
-- **Widget tests** for complex UI components and user flows
-- **Provider tests** for all Riverpod providers and ViewModels
-- Aim for >70% code coverage on business logic
-
-## What We Care About
-
-- **Performance first**: Optimize for 60fps, lazy load when possible
-- **Accessibility**: Semantic labels, screen reader support
-- **Clean architecture**: Separation of concerns, testable code
-- **Developer experience**: Code should be self-documenting
-- **Type safety**: Leverage Dart's type system
-
-## What We DON'T Want
-
-- Over-engineering simple features
-- Rewriting working code without clear benefit
-- Breaking changes without migration paths
-- Mixing different state management patterns
-- Direct widget-to-widget communication (use Riverpod providers)
-- God classes or files over 300 lines
-- Hardcoded strings (use localization even if single language initially)
-
-## Common Patterns
-
-### ViewModel Pattern (MVVM with Riverpod)
-
-```dart
-@riverpod
-class HomeViewModel extends _$HomeViewModel {
-  @override
-  FutureOr<List<Item>> build() async {
-    // Initialize state - load data
-    return ref.watch(itemRepositoryProvider).fetchItems();
-  }
-
-  Future<void> addItem(Item item) async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      await ref.read(itemRepositoryProvider).addItem(item);
-      return ref.read(itemRepositoryProvider).fetchItems();
-    });
-  }
-}
-```
-
-### Repository Pattern
-
-```dart
-class ItemRepository {
-  final ApiService _apiService;
-  
-  ItemRepository(this._apiService);
-  
-  Future<List<Item>> fetchItems() async {
-    try {
-      final response = await _apiService.getItems();
-      return response.map((json) => Item.fromJson(json)).toList();
-    } catch (e) {
-      // Log error
-      rethrow;
-    }
-  }
-}
-```
-
-### Consumer Widget Pattern
-
-```dart
-class HomeScreen extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final itemsAsync = ref.watch(homeViewModelProvider);
-  
-    return Scaffold(
-      body: itemsAsync.when(
-        data: (items) => ListView.builder(
-          itemCount: items.length,
-          itemBuilder: (context, index) => ItemTile(items[index]),
-        ),
-        loading: () => const CircularProgressIndicator(),
-        error: (error, stack) => Text('Error: $error'),
-      ),
-    );
-  }
-}
-```
-
-### Navigation Pattern
-
-```dart
-// Define routes
-final router = GoRouter(
-  routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: '/details/:id',
-      builder: (context, state) {
-        final id = state.pathParameters['id']!;
-        return DetailsScreen(id: id);
-      },
-    ),
-  ],
-);
-
-// Navigate
-context.go('/details/123');
-context.push('/settings');
-```
-
-## Dependencies Management
-
-- Check `pubspec.yaml` before adding new packages
-- Prefer well-maintained packages with high pub.dev scores
-- Avoid packages with unresolved critical issues
-- Document why dependencies were chosen
-
-## Git Workflow
-
-- Feature branches from `main`
-- Run tests before committing: `flutter test`
-- Run analyzer before pushing: `flutter analyze`
-- Meaningful commit messages following conventional commits
-- Format code before committing: `dart format lib/`
-
-## Performance Guidelines
-
-- Use `const` constructors wherever possible
-- Avoid rebuilding entire trees, use targeted Riverpod providers
-- Profile with DevTools before optimizing
-- Lazy load images with `CachedNetworkImage`
-- Use `ListView.builder` instead of `ListView` with fixed children
-
-## Documentation
-
-- Complex business logic requires inline comments
-- Public APIs need dartdoc comments with examples
-- Update this CLAUDE.md as patterns evolve
-- Document architectural decisions in separate ADR files if needed
-
-## Before Making Changes
-
-- Read existing code in the same feature/module
-- Follow established patterns in the codebase
-- Ask before introducing new architectural patterns
-- Consider backwards compatibility
-- Check if similar functionality already exists
-
-## Resources
-
-- See `@README.md` for project setup instructions
-- See `@docs/architecture.md` for detailed architecture decisions
-- Riverpod docs: https://riverpod.dev
-- go_router docs: https://pub.dev/packages/go_router
-- Flutter official architecture guide: https://docs.flutter.dev/app-architecture
+- Performance and accessibility first: labels on every control, 44 px targets.
+- Colours come from the CSS variables of the themes. Text goes in `strings.ts`.
+- Files stay under 300 lines. No new dependency without a clear need.
+- New sounds must be CC0 or public domain, with their source in `sources.json`.
+- When a tool changes, update `docs/agent-guide.md`: agents read it at run time.

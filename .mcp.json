@@ -1,0 +1,1 @@
+{ "mcpServers": { "onkei": { "type": "http", "url": "http://localhost:4173/mcp" } } }

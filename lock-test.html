@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Onkei lock screen test</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <style>
+      :root { color-scheme: light dark; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+      body { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 16px) 20px 40px; }
+      button { font: inherit; min-height: 48px; padding: 8px 18px; border: 1px solid; border-radius: 12px; background: none; color: inherit; }
+      li { margin: 16px 0; }
+      output { display: block; min-height: 1.4em; }
+      .answers { display: flex; gap: 8px; margin-top: 8px; }
+      .answers[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <p><a href="/">Back to Onkei</a></p>
+    <h1>Lock screen test</h1>
+    <p>For each method: tap Start, check that you hear rain, lock the phone for one minute, then unlock it and answer.</p>
+    <p id="context"></p>
+    <ol id="tests"></ol>
+    <script type="module" src="/src/lock-test.ts"></script>
+  </body>
+</html>
