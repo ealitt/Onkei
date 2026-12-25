@@ -4,16 +4,26 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 
 class NoiseGenerator {
+  // Version suffix for cache invalidation when parameters change
+  static const String _version = 'v2';
+
   static Future<String> generate(String trackId, String type) async {
     final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$trackId.wav');
+    // Include version in filename to invalidate old short files
+    final file = File('${dir.path}/${trackId}_$_version.wav');
 
-    // If exists, assume good (or implement versioning if parameter tuning needed)
+    // If exists, assume good (versioned files are regenerated when version changes)
     if (await file.exists()) return file.path;
+
+    // Clean up old unversioned files
+    final oldFile = File('${dir.path}/$trackId.wav');
+    if (await oldFile.exists()) {
+      await oldFile.delete();
+    }
 
     // Parameters
     const int sampleRate = 44100;
-    const int durationSec = 5; // 5 seconds loop is usually enough for noise
+    const int durationSec = 60; // 60 seconds for fewer loop iterations
     const int numSamples = sampleRate * durationSec;
     
     final rng = Random();
