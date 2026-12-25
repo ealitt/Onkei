@@ -9,4 +9,4 @@ render(<App />, document.getElementById('app')!);
 startMediaSession();
 void startLibrary();
 void startRemote();
-if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js');
+if (import.meta.env.PROD) void navigator.serviceWorker?.register('sw.js');

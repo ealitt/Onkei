@@ -49,4 +49,5 @@ export const CATALOG: readonly (RecordedSound | NoiseSound)[] = [
 
 export const RECORDED = CATALOG.filter((sound): sound is RecordedSound => sound.kind === 'recorded');
 
-export const soundUrl = (sound: RecordedSound) => `/sounds/${sound.id}.m4a?v=${sound.rev}`;
+/** Relative to the page, so the app also works in a subfolder such as on GitHub Pages. */
+export const soundUrl = (sound: RecordedSound) => `sounds/${sound.id}.m4a?v=${sound.rev}`;

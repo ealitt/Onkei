@@ -139,3 +139,8 @@ it('keeps lock screen test results', async () => {
 it('ships every recording with the size the catalog promises', async () => {
   for (const sound of RECORDED) expect((await stat(`public/sounds/${sound.id}.m4a`)).size).toBe(sound.bytes);
 });
+
+it('has a service worker that parses', async () => {
+  const source = (await readFile('src/sw.js', 'utf8')).replace('__FILES__', '[]');
+  expect(() => new Function(source)).not.toThrow();
+});

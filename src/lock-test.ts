@@ -101,7 +101,7 @@ function addTest(method: Method): void {
     current = null;
     answers.hidden = true;
     const result = { method, heard, ...measured, standalone, userAgent: navigator.userAgent, at: new Date().toISOString() };
-    const sent = await fetch('/api/lock-test', {
+    const sent = await fetch('api/lock-test', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result),
     }).then((response) => response.ok, () => false);
     status.textContent = `${heard ? 'Kept playing' : 'Stopped'} (locked ${measured?.hiddenSeconds} s, audio ${measured?.audioSeconds ?? '?'} s). ${sent ? 'Saved on your Mac.' : 'Note this down.'}`;

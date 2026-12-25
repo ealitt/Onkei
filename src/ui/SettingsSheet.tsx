@@ -77,7 +77,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </div>
-        <p><a href="/lock-test.html">{strings.lockTest}</a></p>
+        <p><a href="lock-test.html">{strings.lockTest}</a></p>
       </section>
       <section>
         <h3>{strings.remote}</h3>

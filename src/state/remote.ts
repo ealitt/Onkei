@@ -90,22 +90,22 @@ async function handle(event: MessageEvent<string>): Promise<void> {
     error = reason instanceof Error ? reason.message : 'The command failed';
   }
   const result: CommandResult = { id: command.id, ok: !error, ...(error ? { error } : {}), state: snapshot() };
-  await post('/api/player/result', { player: deviceId, result });
+  await post('api/player/result', { player: deviceId, result });
 }
 
 export async function startRemote(): Promise<void> {
   // The app may be on a plain web host, or the Mac may be asleep.
-  const health = await fetch('/api/health').then((response) => response.json(), () => null) as { app?: string } | null;
+  const health = await fetch('api/health').then((response) => response.json()).catch(() => null) as { app?: string } | null;
   if (health?.app !== 'onkei') {
     window.addEventListener('online', () => void startRemote(), { once: true });
     return;
   }
-  const events = new EventSource(`/api/player/events?player=${deviceId}&label=${encodeURIComponent(label)}`);
+  const events = new EventSource(`api/player/events?player=${deviceId}&label=${encodeURIComponent(label)}`);
   let timer = 0;
   const report = () => {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (connected.value) void post('/api/player/state', { player: deviceId, state: snapshot() }).catch(() => undefined);
+      if (connected.value) void post('api/player/state', { player: deviceId, state: snapshot() }).catch(() => undefined);
     }, 200);
   };
   events.onopen = () => (connected.value = true);

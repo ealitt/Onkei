@@ -14,7 +14,7 @@ export function startMediaSession(): void {
     session.metadata = new MediaMetadata({
       title: activePreset.value?.name ?? (names.join(' + ') || strings.appName),
       artist: activePreset.value ? names.join(' + ') : strings.appName,
-      artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+      artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
     });
     session.playbackState = playing.value ? 'playing' : 'paused';
   });

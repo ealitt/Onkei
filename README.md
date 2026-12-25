@@ -27,36 +27,53 @@ The app is then at http://localhost:4173, on this computer only.
 
 ## Put it on the iPhone
 
-An iPhone only allows offline storage over HTTPS. [Tailscale](https://tailscale.com)
-gives the Mac a private HTTPS address that only your own devices can open.
+An iPhone only installs the app and stores its audio from an HTTPS address, so
+opening the Mac's IP address on the phone is not enough. There are two ways:
 
-1. Turn on Tailscale on the Mac and the iPhone, signed in to the same account.
-2. With `npm start` running, share the app with your devices:
+| | GitHub Pages | Tailscale |
+| --- | --- | --- |
+| Who can open the app | Anyone with the address | Only your own devices |
+| The Mac has to be on | Never | For the install and agent control |
+| Agents can control the phone | No | Yes |
 
-   ```bash
-   /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 4173
-   ```
+Either way, open the address in Safari, choose Share > Add to Home Screen, open
+Onkei from there, then Settings > Download all. Presets stay on the phone, and
+do not move from one address to the other.
 
-   It prints an address that ends in `.ts.net`. The first time, it may ask you
-   to turn on HTTPS certificates, which puts the Mac's name in a public
-   certificate log. The app itself stays private. Do not use `tailscale funnel`,
-   which would make it public.
-3. Open that address in Safari on the iPhone, then Share > Add to Home Screen.
-4. Open Onkei from the Home Screen, then Settings > Download all.
+### GitHub Pages
 
-After that the app works without the Mac. Agent control needs the Mac on, and
-Onkei open on the phone.
+In the repository, set Settings > Pages > Source to "GitHub Actions". Every push
+to `main` then publishes the app through `.github/workflows/pages.yml`. On
+GitHub's free plan the repository has to be public. The site is public on every
+personal plan.
+
+### Tailscale
+
+Turn on [Tailscale](https://tailscale.com) on the Mac and the iPhone, signed in
+to the same account. With `npm start` running, share the app with your devices:
+
+```bash
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 4173
+```
+
+It prints an address that ends in `.ts.net`. The first time, it may ask you to
+turn on HTTPS certificates, which puts the Mac's name in a public certificate
+log. The app itself stays private. Do not use `tailscale funnel`, which would
+make it public.
 
 ### Check the lock screen
 
 Whether iOS keeps the sound going behind a locked screen depends on its version.
 Settings > Run the lock screen test compares four methods in about five minutes
-and saves the answers in `data/lock-test.jsonl` on the Mac. If Standard stops
+and shows the answers. Through Tailscale it also saves them in
+`data/lock-test.jsonl` on the Mac. If Standard stops
 and Media stream does not, switch under Settings > Lock screen playback.
 
 ## Let agents control it
 
-With `npm start` running, for Claude Code:
+Agents control whichever Onkei was opened from the Mac's own server: in a browser
+on the Mac at http://localhost:4173, or on the phone through Tailscale. A copy on
+GitHub Pages cannot be reached. With `npm start` running, for Claude Code:
 
 ```bash
 claude mcp add --transport http onkei http://localhost:4173/mcp
