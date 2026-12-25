@@ -4,6 +4,8 @@ A background noise mixer that installs on an iPhone from the browser. Layer
 rain, campfire, ocean, brown noise and more, save the mixes you like, and fall
 asleep to a slow fade-out. Agents can control it through an MCP server.
 
+Open it at **https://ealitt.github.io/Onkei/**
+
 - 14 looping sounds: 10 free recordings and 4 kinds of generated noise
 - A volume for each sound, and up to 8 sounds at once
 - Presets, and your last mix ready when you come back
@@ -42,10 +44,9 @@ do not move from one address to the other.
 
 ### GitHub Pages
 
-In the repository, set Settings > Pages > Source to "GitHub Actions". Every push
-to `main` then publishes the app through `.github/workflows/pages.yml`. On
-GitHub's free plan the repository has to be public. The site is public on every
-personal plan.
+The app is at https://ealitt.github.io/Onkei/. Every push to `main` publishes it
+through `.github/workflows/pages.yml`. On GitHub's free plan the repository has
+to stay public for this.
 
 ### Tailscale
 
@@ -82,7 +83,7 @@ claude mcp add --transport http onkei http://localhost:4173/mcp
 For apps that start a command instead, such as Claude Desktop:
 
 ```json
-{ "mcpServers": { "onkei": { "command": "node", "args": ["/path/to/Background_Noise_Player/server/stdio.ts"] } } }
+{ "mcpServers": { "onkei": { "command": "node", "args": ["/path/to/Onkei/server/stdio.ts"] } } }
 ```
 
 The tools are `list_sounds`, `get_player`, `play_mix`, `set_volume`,
